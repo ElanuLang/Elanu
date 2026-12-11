@@ -139,11 +139,7 @@ mod boundary {
             }
         }
 
-        pub(super) fn invoke(
-            &mut self,
-            name: &str,
-            values: &[Value],
-        ) -> Result<(), RuntimeError> {
+        pub(super) fn invoke(&mut self, name: &str, values: &[Value]) -> Result<(), RuntimeError> {
             self.runtime.run_action_with_values(name, values)
         }
 
@@ -156,10 +152,9 @@ mod boundary {
         // Invalid context is discarded rather than resurrected on a later commit.
         // A backing read failure also fails closed; it cannot undo a committed action.
         pub(super) fn valid(&mut self) -> bool {
-            let valid = self
-                .witness
-                .as_ref()
-                .is_some_and(|prior| observe(&mut self.runtime, &prior.indices).as_ref() == Some(prior));
+            let valid = self.witness.as_ref().is_some_and(|prior| {
+                observe(&mut self.runtime, &prior.indices).as_ref() == Some(prior)
+            });
             if !valid {
                 self.witness = None;
             }
@@ -167,7 +162,9 @@ mod boundary {
         }
 
         pub(super) fn reopen(&mut self) {
-            let checked = self.runtime.checked.clone();
+            let checked =
+                crate::check_source_with_runtime_models(&format!("{CABINET}\n{PRESSURE_SOURCE}"))
+                    .unwrap();
             let provider = self.runtime.provider.clone();
             self.runtime = PartialPersistentRuntime::open(checked, provider).unwrap();
             self.witness = None;
@@ -201,9 +198,8 @@ impl Session {
     }
 
     fn navigate(&mut self, route: Vec<usize>) -> Result<(), RuntimeError> {
-        let values = Value::ValueSequence(
-            route.iter().map(|&index| Value::Int(index as i64)).collect(),
-        );
+        let values =
+            Value::ValueSequence(route.iter().map(|&index| Value::Int(index as i64)).collect());
         self.boundary.invoke("selectHomeRoute", &[values])?;
         self.route = self.boundary.record(&route).then_some(route);
         Ok(())
@@ -301,7 +297,9 @@ fn current_state_contract_accepts_atomic_round_trip_but_rejects_reorder() {
 #[test]
 fn duplicate_gesture_replaces_route_even_when_selection_is_same() {
     let mut session = projects();
-    session.ordinary("duplicateSelectedHomeOccurrence", &[]).unwrap();
+    session
+        .ordinary("duplicateSelectedHomeOccurrence", &[])
+        .unwrap();
     assert!(session.route.is_none());
     session.navigate(vec![0]).unwrap();
     session.navigate(vec![1]).unwrap();
