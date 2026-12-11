@@ -198,8 +198,12 @@ impl Session {
     }
 
     fn navigate(&mut self, route: Vec<usize>) -> Result<(), RuntimeError> {
-        let values =
-            Value::ValueSequence(route.iter().map(|&index| Value::Int(index as i64)).collect());
+        let values = Value::ValueSequence(
+            route
+                .iter()
+                .map(|&index| Value::Int(index as i64))
+                .collect(),
+        );
         self.boundary.invoke("selectHomeRoute", &[values])?;
         self.route = self.boundary.record(&route).then_some(route);
         Ok(())
